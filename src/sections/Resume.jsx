@@ -127,6 +127,15 @@ const ACHIEVEMENTS = [
   'Certifications: Software Dev Job Simulation (Forage \u2013 DATACOM), Introduction to JavaScript (SoloLearn), Introduction to C (SoloLearn), Intro to Generative AI Studio (Simplilearn).',
 ];
 
+function SectionHeading({ title }) {
+  return (
+    <>
+      <h2 className="resume-section-title">{title}</h2>
+      <div className="resume-section-rule" />
+    </>
+  );
+}
+
 export default function ResumePage() {
   const navigate = useNavigate();
 
@@ -134,14 +143,42 @@ export default function ResumePage() {
     const el = document.getElementById('resume-sheet');
     if (!el) return;
 
+    const sheetRect = el.getBoundingClientRect();
+    const scaleToInches = 8.5 / sheetRect.width;
+    const linkAnnotations = Array.from(el.querySelectorAll('a[href]')).map((anchor) => {
+      const rect = anchor.getBoundingClientRect();
+      return {
+        url: anchor.href,
+        x: (rect.left - sheetRect.left) * scaleToInches,
+        y: (rect.top - sheetRect.top) * scaleToInches,
+        w: rect.width * scaleToInches,
+        h: rect.height * scaleToInches,
+      };
+    });
+
     const opt = {
       margin: 0,
       filename: 'Kshitij_Pandey_Resume.pdf',
       image: { type: 'jpeg', quality: 0.98 },
+      pagebreak: { mode: ['avoid-all'] },
       html2canvas: {
         scale: 2,
         useCORS: true,
         scrollY: 0,
+        onclone: (clonedDoc) => {
+          const clonedSheet = clonedDoc.getElementById('resume-sheet');
+          if (clonedSheet) {
+            clonedSheet.style.boxShadow = 'none';
+          }
+          // html2canvas mis-measures vertical baseline for font-variant: small-caps;
+          // switch to uppercase in the cloned DOM so the divider sits cleanly below text.
+          clonedDoc.querySelectorAll('.resume-section-title').forEach((node) => {
+            node.style.fontVariant = 'normal';
+            node.style.textTransform = 'uppercase';
+            node.style.fontSize = '9.2pt';
+            node.style.lineHeight = '1.22';
+          });
+        },
       },
       jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' },
     };
@@ -149,7 +186,22 @@ export default function ResumePage() {
     html2pdf()
       .set(opt)
       .from(el)
-      .save()
+      .toPdf()
+      .get('pdf')
+      .then((pdf) => {
+        // Prevent a stray 2nd page caused by subpixel rounding in html2canvas
+        while (pdf.internal.getNumberOfPages() > 1) {
+          pdf.deletePage(pdf.internal.getNumberOfPages());
+        }
+        // Overlay real clickable PDF link annotations on page 1
+        pdf.setPage(1);
+        linkAnnotations.forEach(({ url, x, y, w, h }) => {
+          if (url && w > 0 && h > 0 && y + h <= 11) {
+            pdf.link(x, y, w, h, { url });
+          }
+        });
+        pdf.save('Kshitij_Pandey_Resume.pdf');
+      })
       .catch((err) => {
         console.error('PDF error:', err);
       });
@@ -189,7 +241,7 @@ export default function ResumePage() {
         .resume-sheet {
           width: 8.5in;
           min-height: auto;
-          padding: 0.36in 0.45in;
+          padding: 0.26in 0.42in;
           background: #ffffff;
           color: #111111;
           font-family: 'Computer Modern Serif', 'Latin Modern Roman', Georgia, serif;
@@ -226,14 +278,22 @@ export default function ResumePage() {
           color: #111111;
         }
         .resume-section-title {
+          display: block;
           font-size: 9.8pt;
           font-variant: small-caps;
           font-weight: 400;
           letter-spacing: 0.04em;
-          margin: 8.5px 0 3.5px;
-          padding-bottom: 1px;
-          border-bottom: 0.75pt solid #111111;
+          line-height: 1.25;
+          margin: 5.5px 0 0;
+          padding: 0 0 4px 0;
           color: #111111;
+        }
+        .resume-section-rule {
+          display: block;
+          width: 100%;
+          height: 0.75px;
+          background-color: #111111;
+          margin: 2px 0 3px;
         }
         .resume-row {
           display: flex;
@@ -242,7 +302,7 @@ export default function ResumePage() {
           gap: 12px;
         }
         .resume-sub-entry {
-          margin-bottom: 4.5px;
+          margin-bottom: 3px;
         }
         .resume-sub-entry:last-child {
           margin-bottom: 0;
@@ -275,7 +335,7 @@ export default function ResumePage() {
           margin-bottom: 0;
         }
         .resume-proj-entry {
-          margin-bottom: 4.5px;
+          margin-bottom: 3px;
         }
         .resume-proj-entry:last-child {
           margin-bottom: 0;
@@ -293,16 +353,16 @@ export default function ResumePage() {
           line-height: 1.23;
         }
         .resume-bullets {
-          margin: 2px 0 0 15px;
+          margin: 1.5px 0 0 14px;
           padding: 0;
           list-style-type: disc;
           list-style-position: outside;
-          font-size: 8.7pt;
+          font-size: 8.85pt;
         }
         .resume-bullets li {
           display: list-item;
-          line-height: 1.23;
-          margin-bottom: 1.5px;
+          line-height: 1.19;
+          margin-bottom: 1px;
         }
         .resume-bullets li:last-child {
           margin-bottom: 0;
@@ -337,7 +397,7 @@ export default function ResumePage() {
           .resume-sheet {
             width: 8.5in !important;
             min-height: auto !important;
-            padding: 0.36in 0.45in !important;
+            padding: 0.26in 0.42in !important;
             box-shadow: none !important;
             background: #ffffff !important;
             margin: 0 !important;
@@ -445,7 +505,7 @@ export default function ResumePage() {
 
           {/* Summary */}
           <section>
-            <h2 className="resume-section-title">Summary</h2>
+            <SectionHeading title="Summary" />
             <p className="resume-summary-text">
               Computer Engineering undergraduate building end-to-end web and mobile products, from
               hackathon prototypes to production deployments. Contributes automated test coverage to
@@ -456,7 +516,7 @@ export default function ResumePage() {
 
           {/* Education */}
           <section>
-            <h2 className="resume-section-title">Education</h2>
+            <SectionHeading title="Education" />
             {EDUCATION.map((edu, idx) => (
               <div key={idx} className="resume-sub-entry">
                 <div className="resume-row">
@@ -473,7 +533,7 @@ export default function ResumePage() {
 
           {/* Technical Skills */}
           <section>
-            <h2 className="resume-section-title">Technical Skills</h2>
+            <SectionHeading title="Technical Skills" />
             <ul className="resume-skills-list">
               {SKILLS.map((skill, idx) => (
                 <li key={idx}>
@@ -485,7 +545,7 @@ export default function ResumePage() {
 
           {/* Open-Source Contributions */}
           <section>
-            <h2 className="resume-section-title">Open-Source Contributions</h2>
+            <SectionHeading title="Open-Source Contributions" />
             {OPEN_SOURCE.map((item, idx) => (
               <div key={idx} className="resume-sub-entry">
                 <div className="resume-row">
@@ -511,7 +571,7 @@ export default function ResumePage() {
 
           {/* Projects */}
           <section>
-            <h2 className="resume-section-title">Projects</h2>
+            <SectionHeading title="Projects" />
             {PROJECTS.map((proj, idx) => (
               <div key={idx} className="resume-proj-entry">
                 <div className="resume-row">
@@ -545,7 +605,7 @@ export default function ResumePage() {
 
           {/* Achievements & Certifications */}
           <section>
-            <h2 className="resume-section-title">Achievements &amp; Certifications</h2>
+            <SectionHeading title="Achievements & Certifications" />
             <ul className="resume-bullets">
               {ACHIEVEMENTS.map((item, idx) => (
                 <li key={idx}>{item}</li>
